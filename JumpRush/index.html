@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>JumpRush</title>
+</head>
+<body style="background-color:#1a3692"; color;white; text-align:center; font-family:Arial;">
+    <h1>JUMPRUSH</h1>
+    <h2>Welcome to your game!</h2>
+    <p>Your adventure starts here.</p>
+</body>
+</html>
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>JumpRush - Endless</title>
+
+<style>
+
+* { box-sizing: border-box; }
+
+body {
+
+    margin: 0;
+
+    background: #101629;
+
+    color: white;
+
+    font-family: Arial, sans-serif;
+
+    text-align: center;
+
+}
+
+header {
+
+    padding: 18px;
+
+    font-size: 30px;
+
+    font-weight: bold;
+
+    color: #55e6ff;
+
+    background: #19243d;
+
+}
+
+main {
+
+    width: min(96%, 950px);
+
+    margin: 22px auto;
+
+}
+
+canvas {
+
+    width: 100%;
+
+    display: block;
+
+    border: 3px solid #55e6ff;
+
+    border-radius: 10px;
+
+    background: #86d9ff;
+
+}
+
+p { color: #c6d3e9; }
+
+button {
+
+    background: #55e6ff;
+
+    color: #101629;
+
+    border: none;
+
+    padding: 13px 30px;
+
+    border-radius: 8px;
+
+    font-size: 18px;
+
+    font-weight: bold;
+
+    cursor: pointer;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>⚡ JUMPRUSH</header>
+
+<main>
+
+<h2>ENDLESS MODE</h2>
+
+<canvas id="game" width="900" height="480"></canvas>
+
+<p>SPACE / UP ARROW / W = JUMP</p>
+
+<button id="start">START RUN</button>
+
+<p>Survive as long as possible. How far can you go?</p>
+
+</main>
+
+<script>
+
+const canvas = document.getElementById("game");
+
+const ctx = canvas.getContext("2d");
+
+const startButton = document.getElementById("start");
+
+let player, platforms, spikes;
+
+let running = false;
+
+let distance = 0;
+
+let speed = 4;
+
+let lastTime = 0;
+
+let highScore = Number(localStorage.getItem("jumprushHigh") || 0);
+
+function resetGame() {
+
+    player = {
+
+        x: 150,
+
+        y: 300,
+
+        width: 32,
+
+        height: 42,
+
+        velocity: 0,
+
+        grounded: false
+
+    };
+
+    platforms = [
+
+        {x: 0, y: 400, width: 1100}
+
+    ];
+
+    spikes = [];
+
+    distance = 0;
+
+    speed = 4;
+
+    running = true;
+
+    lastTime = 0;
+
+    startButton.textContent = "RESTART RUN";
+
+    requestAnimationFrame(loop);
+
+}
+
+function jump() {
+
+    if (!running) return;
+
+    if (player.grounded) {
+
+        player.velocity = -12;
+
+        player.grounded = false;
+
+    }
+
+}
+
+document.addEventListener("keydown", event => {
+
+    if (["Space", "ArrowUp", "KeyW"].includes(event.code)) {
+
+        event.preventDefault();
+
+        if (!running) resetGame();
+
+        else jump();
+
+    }
+
+});
+
+canvas.addEventListener("pointerdown", () => {
+
+    if (!running) resetGame();
+
+    else jump();
+
+});
+
+startButton.addEventListener("click", resetGame);
+
+function makeWorld() {
+
+    let last = platforms[platforms.length - 1];
+
+    while (last.x + last.width < 1100) {
+
+        const gap = 55 + Math.random() * 35 + Math.min(distance / 120, 45);
+
+        const width = 260 + Math.random() * 180;
+
+        const y = 365 + Math.random() * 35;
+
+        const next = {
+
+            x: last.x + last.width + gap,
+
+            y: y,
+
+            width: width
+
+        };
+
+        platforms.push(next);
+
+        if (Math.random() < 0.65) {
+
+            spikes.push({
+
+                x: next.x + 100 + Math.random() * 100,
+
+                y: next.y - 25,
+
+                width: 28,
+
+                height: 25
+
+            });
+
+        }
+
+        last = next;
+
+    }
+
+}
+
+function endGame() {
+
+    running = false;
+
+    const score = Math.floor(distance);
+
+    if (score > highScore) {
+
+        highScore = score;
+
+        localStorage.setItem("jumprushHigh", highScore);
+
+    }
+
+    draw();
+
+}
+
+function update(dt) {
+
+    const step = Math.min(dt / 16.67, 2);
+
+    speed = 4 + Math.min(distance / 350, 5);
+
+    distance += speed * step * 0.1;
+
+    player.velocity += 0.65 * step;
+
+    player.y += player.velocity * step;
+
+    player.grounded = false;
+
+    platforms.forEach(platform => {
+
+        platform.x -= speed * step;
+
+        const oldBottom = player.y - player.velocity * step + player.height;
+
+        const newBottom = player.y + player.height;
+
+        if (
+
+            player.x + player.width > platform.x &&
+
+            player.x < platform.x + platform.width &&
+
+            oldBottom <= platform.y &&
+
+            newBottom >= platform.y &&
+
+            player.velocity >= 0
+
+        ) {
+
+            player.y = platform.y - player.height;
+
+            player.velocity = 0;
+
+            player.grounded = true;
+
+        }
+
+    });
+
+    spikes.forEach(spike => {
+
+        spike.x -= speed * step;
+
+        if (
+
+            player.x + player.width > spike.x + 4 &&
+
+            player.x < spike.x + spike.width - 4 &&
+
+            player.y + player.height > spike.y + 5 &&
+
+            player.y < spike.y + spike.height
+
+        ) {
+
+            endGame();
+
+        }
+
+    });
+
+    platforms = platforms.filter(p => p.x + p.width > -50);
+
+    spikes = spikes.filter(s => s.x + s.width > -50);
+
+    makeWorld();
+
+    if (player.y > 520) endGame();
+
+}
+
+function draw() {
+
+    ctx.clearRect(0, 0, 900, 480);
+
+    // Sky
+
+    const sky = ctx.createLinearGradient(0, 0, 0, 480);
+
+    sky.addColorStop(0, "#70caff");
+
+    sky.addColorStop(1, "#d8f4ff");
+
+    ctx.fillStyle = sky;
+
+    ctx.fillRect(0, 0, 900, 480);
+
+    // Clouds
+
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+
+    for (let i = 0; i < 5; i++) {
+
+        const x = ((i * 220 - distance * 8) % 1100 + 1100) % 1100;
+
+        ctx.beginPath();
+
+        ctx.arc(x, 100 + (i % 2) * 55, 27, 0, Math.PI * 2);
+
+        ctx.arc(x + 30, 95 + (i % 2) * 55, 32, 0, Math.PI * 2);
+
+        ctx.arc(x + 60, 105 + (i % 2) * 55, 23, 0, Math.PI * 2);
+
+        ctx.fill();
+
+    }
+
+    // Platforms
+
+    platforms.forEach(p => {
+
+        ctx.fillStyle = "#319b52";
+
+        ctx.fillRect(p.x, p.y, p.width, 480 - p.y);
+
+        ctx.fillStyle = "#65d66b";
+
+        ctx.fillRect(p.x, p.y, p.width, 9);
+
+    });
+
+    // Spikes
+
+    spikes.forEach(s => {
+
+        ctx.fillStyle = "#e43d53";
+
+        ctx.beginPath();
+
+        ctx.moveTo(s.x, s.y + s.height);
+
+        ctx.lineTo(s.x + s.width / 2, s.y);
+
+        ctx.lineTo(s.x + s.width, s.y + s.height);
+
+        ctx.fill();
+
+    });
+
+    // Player
+
+    ctx.fillStyle = "#ffb52e";
+
+    ctx.fillRect(player.x, player.y, player.width, player.height);
+
+    ctx.fillStyle = "#19243d";
+
+    ctx.fillRect(player.x + 20, player.y + 9, 6, 6);
+
+    // Score
+
+    ctx.fillStyle = "#19243d";
+
+    ctx.font = "bold 22px Arial";
+
+    ctx.fillText("DISTANCE: " + Math.floor(distance), 25, 35);
+
+    ctx.fillText("BEST: " + highScore, 25, 65);
+
+    if (!running) {
+
+        ctx.fillStyle = "rgba(10,20,40,0.8)";
+
+        ctx.fillRect(180, 140, 540, 190);
+
+        ctx.fillStyle = "white";
+
+        ctx.textAlign = "center";
+
+        ctx.font = "bold 36px Arial";
+
+        ctx.fillText("JUMPRUSH", 450, 195);
+
+        ctx.font = "22px Arial";
+
+        ctx.fillText("Press START RUN to play", 450, 245);
+
+        ctx.font = "17px Arial";
+
+        ctx.fillText("Your best: " + highScore, 450, 285);
+
+        ctx.textAlign = "left";
+
+    }
+
+}
+
+function loop(time) {
+
+    if (!running) return;
+
+    const dt = lastTime ? time - lastTime : 16.67;
+
+    lastTime = time;
+
+    update(dt);
+
+    draw();
+
+    if (running) requestAnimationFrame(loop);
+
+}
+
+player = {
+
+    x: 150, y: 300, width: 32, height: 42,
+
+    velocity: 0, grounded: false
+
+};
+
+draw();
+
+</script>
+
+</body>
+
+</html>
